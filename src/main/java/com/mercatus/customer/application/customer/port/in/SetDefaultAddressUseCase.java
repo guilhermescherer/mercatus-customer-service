@@ -6,5 +6,5 @@ import java.util.UUID;
 
 public interface SetDefaultAddressUseCase {
 
-    Customer setDefault(UUID customerId, UUID addressId);
+    Customer setDefault(UUID customerId, UUID addressId, Requester requester);
 }

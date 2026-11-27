@@ -6,5 +6,5 @@ import java.util.UUID;
 
 public interface RemoveAddressUseCase {
 
-    Customer remove(UUID customerId, UUID addressId);
+    Customer remove(UUID customerId, UUID addressId, Requester requester);
 }

@@ -1,6 +1,7 @@
 package com.mercatus.customer.application.customer.usecase;
 
 import com.mercatus.customer.application.customer.port.in.ListAddressesUseCase;
+import com.mercatus.customer.application.customer.port.in.Requester;
 import com.mercatus.customer.application.customer.usecase.support.CustomerAccess;
 import com.mercatus.customer.domain.customer.Address;
 import java.util.List;
@@ -19,7 +20,7 @@ class ListAddressesService implements ListAddressesUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Address> list(UUID customerId) {
-        return gateway.require(customerId).addresses();
+    public List<Address> list(UUID customerId, Requester requester) {
+        return gateway.requireAccessible(customerId, requester).addresses();
     }
 }

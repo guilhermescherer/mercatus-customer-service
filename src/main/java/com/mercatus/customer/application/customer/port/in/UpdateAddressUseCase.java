@@ -10,6 +10,7 @@ public interface UpdateAddressUseCase {
 
     record UpdateAddressCommand(
             UUID customerId,
+            Requester requester,
             UUID addressId,
             String zipCode,
             String street,

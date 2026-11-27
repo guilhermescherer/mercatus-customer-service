@@ -24,6 +24,9 @@ class CustomerEntity {
     @Id
     private UUID id;
 
+    @Column(name = "identity_subject")
+    private String identitySubject;
+
     @Column(nullable = false)
     private String name;
 
@@ -60,6 +63,14 @@ class CustomerEntity {
 
     void setId(UUID id) {
         this.id = id;
+    }
+
+    String getIdentitySubject() {
+        return identitySubject;
+    }
+
+    void setIdentitySubject(String identitySubject) {
+        this.identitySubject = identitySubject;
     }
 
     String getName() {

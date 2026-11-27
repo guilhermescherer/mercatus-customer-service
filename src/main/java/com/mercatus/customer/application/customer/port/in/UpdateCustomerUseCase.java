@@ -8,6 +8,7 @@ public interface UpdateCustomerUseCase {
 
     Customer update(UpdateCustomerCommand command);
 
-    record UpdateCustomerCommand(UUID id, String name, String email, String phone, long expectedVersion) {
+    record UpdateCustomerCommand(UUID id, Requester requester, String name, String email, String phone,
+            long expectedVersion) {
     }
 }

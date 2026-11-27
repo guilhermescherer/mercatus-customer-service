@@ -17,6 +17,16 @@ spring:
         jwt:
           issuer-uri: ${MERCATUS_ISSUER_URI:http://localhost:8180/realms/mercatus}
           jwk-set-uri: ${MERCATUS_ISSUER_URI:http://localhost:8180/realms/mercatus}/protocol/openid-connect/certs
+      client:
+        registration:
+          customer-service:
+            provider: mercatus
+            client-id: ${CUSTOMER_CLIENT_ID:customer-service}
+            client-secret: ${CUSTOMER_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+        provider:
+          mercatus:
+            token-uri: ${MERCATUS_ISSUER_URI:http://localhost:8180/realms/mercatus}/protocol/openid-connect/token
 
 server:
   servlet:
@@ -35,3 +45,12 @@ management:
   endpoint:
     health:
       show-details: always
+
+customer:
+  identity:
+    admin-url: ${MERCATUS_ADMIN_URL:http://localhost:8180/admin/realms/mercatus}
+    connect-timeout: ${IDENTITY_PROVIDER_CONNECT_TIMEOUT:2s}
+    read-timeout: ${IDENTITY_PROVIDER_READ_TIMEOUT:5s}
+    relay:
+      interval-ms: ${IDENTITY_RELAY_INTERVAL_MS:5000}
+      batch-size: ${IDENTITY_RELAY_BATCH_SIZE:50}

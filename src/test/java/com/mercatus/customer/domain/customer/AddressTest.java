@@ -13,7 +13,7 @@ class AddressTest {
     private static final Instant NOW = Instant.parse("2026-10-27T12:00:00Z");
 
     private Customer customerWithAddress(String state) {
-        Customer customer = Customer.create(UUID.randomUUID(), "Joao", "joao@x.com", null, NOW);
+        Customer customer = Customer.create(UUID.randomUUID(), "login-1", "Joao", "joao@x.com", null, NOW);
         customer.addAddress(UUID.randomUUID(), "01001-000", "Praca da Se", "100", null, "Se", "Sao Paulo", state, true, NOW);
         return customer;
     }
@@ -32,7 +32,7 @@ class AddressTest {
 
     @Test
     void blankRequiredFieldIsRejected() {
-        Customer customer = Customer.create(UUID.randomUUID(), "Joao", "joao@x.com", null, NOW);
+        Customer customer = Customer.create(UUID.randomUUID(), "login-1", "Joao", "joao@x.com", null, NOW);
         assertThatThrownBy(() ->
                 customer.addAddress(UUID.randomUUID(), "01001-000", "  ", "100", null, "Se", "Sao Paulo", "SP", true, NOW))
                 .isInstanceOf(DomainRuleException.class);
@@ -40,7 +40,7 @@ class AddressTest {
 
     @Test
     void invalidStateLengthIsRejected() {
-        Customer customer = Customer.create(UUID.randomUUID(), "Joao", "joao@x.com", null, NOW);
+        Customer customer = Customer.create(UUID.randomUUID(), "login-1", "Joao", "joao@x.com", null, NOW);
         assertThatThrownBy(() ->
                 customer.addAddress(UUID.randomUUID(), "01001-000", "Praca da Se", "100", null, "Se", "Sao Paulo", "SPX", true, NOW))
                 .isInstanceOf(DomainRuleException.class);

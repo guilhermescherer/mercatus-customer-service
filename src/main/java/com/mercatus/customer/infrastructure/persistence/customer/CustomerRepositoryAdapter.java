@@ -44,6 +44,16 @@ class CustomerRepositoryAdapter implements CustomerRepository {
     }
 
     @Override
+    public Optional<Customer> findByIdentitySubject(String identitySubject) {
+        return jpaRepository.findByIdentitySubject(identitySubject).map(CustomerMapper::toDomain);
+    }
+
+    @Override
+    public boolean existsByIdentitySubject(String identitySubject) {
+        return jpaRepository.existsByIdentitySubject(identitySubject);
+    }
+
+    @Override
     public boolean existsByEmail(Email email) {
         return jpaRepository.existsByEmailIgnoreCase(email.value());
     }

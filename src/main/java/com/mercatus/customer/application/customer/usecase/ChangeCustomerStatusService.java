@@ -2,6 +2,7 @@ package com.mercatus.customer.application.customer.usecase;
 
 import com.mercatus.customer.application.customer.port.in.ChangeCustomerStatusUseCase;
 import com.mercatus.customer.application.customer.port.out.CustomerRepository;
+import com.mercatus.customer.application.customer.port.out.LoginAccessPublisher;
 import com.mercatus.customer.application.customer.usecase.support.CustomerAccess;
 import com.mercatus.customer.application.exception.StateConflictException;
 import com.mercatus.customer.domain.customer.Customer;
@@ -17,11 +18,14 @@ class ChangeCustomerStatusService implements ChangeCustomerStatusUseCase {
     private final CustomerRepository customerRepository;
     private final CustomerAccess gateway;
     private final Clock clock;
+    private final LoginAccessPublisher loginAccess;
 
-    ChangeCustomerStatusService(CustomerRepository customerRepository, CustomerAccess gateway, Clock clock) {
+    ChangeCustomerStatusService(CustomerRepository customerRepository, CustomerAccess gateway, Clock clock,
+                                LoginAccessPublisher loginAccess) {
         this.customerRepository = customerRepository;
         this.gateway = gateway;
         this.clock = clock;
+        this.loginAccess = loginAccess;
     }
 
     @Override
@@ -29,7 +33,11 @@ class ChangeCustomerStatusService implements ChangeCustomerStatusUseCase {
     public Customer activate(UUID id) {
         Customer customer = gateway.require(id);
         customer.activate(clock.instant());
-        return persist(customer);
+        Customer saved = persist(customer);
+        if (saved.identitySubject() != null) {
+            loginAccess.enableLogin(saved.identitySubject());
+        }
+        return saved;
     }
 
     @Override
@@ -37,7 +45,11 @@ class ChangeCustomerStatusService implements ChangeCustomerStatusUseCase {
     public Customer deactivate(UUID id) {
         Customer customer = gateway.require(id);
         customer.deactivate(clock.instant());
-        return persist(customer);
+        Customer saved = persist(customer);
+        if (saved.identitySubject() != null) {
+            loginAccess.disableLogin(saved.identitySubject());
+        }
+        return saved;
     }
 
     private Customer persist(Customer customer) {

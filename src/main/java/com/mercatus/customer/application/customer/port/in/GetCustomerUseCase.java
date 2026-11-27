@@ -6,5 +6,7 @@ import java.util.UUID;
 
 public interface GetCustomerUseCase {
 
-    Customer get(UUID id);
+    Customer get(UUID id, Requester requester);
+
+    Customer getOwn(Requester requester, String loginEmail);
 }

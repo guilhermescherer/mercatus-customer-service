@@ -1,5 +1,6 @@
 package com.mercatus.customer.application.customer.usecase;
 
+import com.mercatus.customer.application.customer.port.in.Requester;
 import com.mercatus.customer.application.customer.port.in.SetDefaultAddressUseCase;
 import com.mercatus.customer.application.customer.port.out.CustomerRepository;
 import com.mercatus.customer.application.customer.usecase.support.CustomerAccess;
@@ -28,8 +29,8 @@ class SetDefaultAddressService implements SetDefaultAddressUseCase {
 
     @Override
     @Transactional
-    public Customer setDefault(UUID customerId, UUID addressId) {
-        Customer customer = gateway.require(customerId);
+    public Customer setDefault(UUID customerId, UUID addressId, Requester requester) {
+        Customer customer = gateway.requireAccessible(customerId, requester);
         try {
             customer.setDefaultAddress(addressId, clock.instant());
             return customerRepository.save(customer);

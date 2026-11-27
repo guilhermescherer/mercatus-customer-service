@@ -13,6 +13,7 @@ final class CustomerMapper {
     static CustomerEntity toEntity(Customer customer) {
         CustomerEntity entity = new CustomerEntity();
         entity.setId(customer.id());
+        entity.setIdentitySubject(customer.identitySubject());
         entity.setName(customer.name());
         entity.setEmail(customer.email().value());
         entity.setPhone(customer.phone());
@@ -34,6 +35,7 @@ final class CustomerMapper {
                 .toList();
         return Customer.reconstitute(
                 entity.getId(),
+                entity.getIdentitySubject(),
                 entity.getName(),
                 entity.getEmail(),
                 entity.getPhone(),

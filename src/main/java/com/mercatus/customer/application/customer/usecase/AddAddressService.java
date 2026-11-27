@@ -33,7 +33,7 @@ class AddAddressService implements AddAddressUseCase {
     @Override
     @Transactional
     public Customer add(AddAddressCommand command) {
-        Customer customer = gateway.require(command.customerId());
+        Customer customer = gateway.requireAccessible(command.customerId(), command.requester());
         try {
             customer.addAddress(
                     identifiers.get(),

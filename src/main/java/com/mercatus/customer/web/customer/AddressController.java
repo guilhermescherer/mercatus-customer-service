@@ -1,13 +1,14 @@
 package com.mercatus.customer.web.customer;
 
-import com.mercatus.customer.application.customer.port.in.AddAddressUseCase;
 import com.mercatus.customer.application.customer.port.in.AddAddressUseCase.AddAddressCommand;
+import com.mercatus.customer.application.customer.port.in.AddAddressUseCase;
 import com.mercatus.customer.application.customer.port.in.ListAddressesUseCase;
 import com.mercatus.customer.application.customer.port.in.RemoveAddressUseCase;
 import com.mercatus.customer.application.customer.port.in.SetDefaultAddressUseCase;
-import com.mercatus.customer.application.customer.port.in.UpdateAddressUseCase;
 import com.mercatus.customer.application.customer.port.in.UpdateAddressUseCase.UpdateAddressCommand;
+import com.mercatus.customer.application.customer.port.in.UpdateAddressUseCase;
 import com.mercatus.customer.domain.customer.Customer;
+import com.mercatus.customer.web.config.AuthenticatedRequester;
 import com.mercatus.customer.web.customer.dto.AddressResponse;
 import com.mercatus.customer.web.customer.dto.CreateAddressRequest;
 import com.mercatus.customer.web.customer.dto.CustomerResponse;
@@ -16,6 +17,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,9 +49,11 @@ class AddressController {
 
     @PostMapping
     ResponseEntity<CustomerResponse> add(@PathVariable UUID customerId,
-                                         @Valid @RequestBody CreateAddressRequest request) {
+                                         @Valid @RequestBody CreateAddressRequest request,
+                                         Authentication authentication) {
         AddAddressCommand command = new AddAddressCommand(
                 customerId,
+                AuthenticatedRequester.of(authentication),
                 request.zipCode(),
                 request.street(),
                 request.number(),
@@ -64,17 +68,19 @@ class AddressController {
     }
 
     @GetMapping
-    List<AddressResponse> list(@PathVariable UUID customerId) {
-        return listAddresses.list(customerId).stream()
+    List<AddressResponse> list(@PathVariable UUID customerId, Authentication authentication) {
+        return listAddresses.list(customerId, AuthenticatedRequester.of(authentication)).stream()
                 .map(AddressResponse::from)
                 .toList();
     }
 
     @PutMapping("/{addressId}")
     CustomerResponse update(@PathVariable UUID customerId, @PathVariable UUID addressId,
-                            @Valid @RequestBody UpdateAddressRequest request) {
+                            @Valid @RequestBody UpdateAddressRequest request,
+                            Authentication authentication) {
         UpdateAddressCommand command = new UpdateAddressCommand(
                 customerId,
+                AuthenticatedRequester.of(authentication),
                 addressId,
                 request.zipCode(),
                 request.street(),
@@ -89,12 +95,16 @@ class AddressController {
     }
 
     @DeleteMapping("/{addressId}")
-    CustomerResponse remove(@PathVariable UUID customerId, @PathVariable UUID addressId) {
-        return CustomerResponse.from(removeAddress.remove(customerId, addressId));
+    CustomerResponse remove(@PathVariable UUID customerId, @PathVariable UUID addressId,
+                            Authentication authentication) {
+        return CustomerResponse.from(
+                removeAddress.remove(customerId, addressId, AuthenticatedRequester.of(authentication)));
     }
 
     @PutMapping("/{addressId}/default")
-    CustomerResponse setDefault(@PathVariable UUID customerId, @PathVariable UUID addressId) {
-        return CustomerResponse.from(setDefaultAddress.setDefault(customerId, addressId));
+    CustomerResponse setDefault(@PathVariable UUID customerId, @PathVariable UUID addressId,
+                                Authentication authentication) {
+        return CustomerResponse.from(
+                setDefaultAddress.setDefault(customerId, addressId, AuthenticatedRequester.of(authentication)));
     }
 }
