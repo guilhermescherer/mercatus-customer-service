@@ -15,6 +15,10 @@ public interface CustomerRepository {
 
     Optional<Customer> findById(UUID id);
 
+    Optional<Customer> findByIdentitySubject(String identitySubject);
+
+    boolean existsByIdentitySubject(String identitySubject);
+
     boolean existsByEmail(Email email);
 
     PageResult<Customer> findAll(CustomerFilter filter, PageQuery pageQuery);

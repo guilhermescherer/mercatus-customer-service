@@ -5,6 +5,7 @@ Microserviço dono dos dados de cliente da plataforma Mercatus: quem compra e pa
 ## Funcionalidades
 
 - `Customer` com nome, e-mail (único, sem diferenciar maiúsculas), telefone e status `ACTIVE ⇄ INACTIVE`.
+- Cada cadastro é ligado a um login do Keycloak (`identitySubject`, o `sub` do token); um cliente só alcança o próprio cadastro e os próprios endereços.
 - `Address` estruturado (CEP, logradouro, número, complemento, bairro, cidade, UF, país `BR` fixo na v1), com no máximo um endereço padrão por cliente.
 - Listagem com filtros (status, texto em nome/e-mail), paginação e ordenação.
 - Optimistic locking (`@Version`) com conflito de versão → `409`.
@@ -43,6 +44,9 @@ Pré-requisitos: JDK 25, Maven 3.9+, PostgreSQL 17 para executar a aplicação e
 | `CUSTOMER_DB_PASSWORD` | Senha do banco | `mercatus` |
 | `SERVER_PORT` | Porta HTTP, sem sobrescrita por argumento | `8080` |
 | `MERCATUS_ISSUER_URI` | Issuer dos tokens JWT (realm do Keycloak) | `http://localhost:8180/realms/mercatus` |
+| `MERCATUS_ADMIN_URL` | Admin API do realm, usada para bloquear e liberar o login | `http://localhost:8180/admin/realms/mercatus` |
+| `CUSTOMER_CLIENT_ID` / `CUSTOMER_CLIENT_SECRET` | Credenciais do cliente `customer-service` (client credentials) no Keycloak | `customer-service` / vazio |
+| `IDENTITY_RELAY_INTERVAL_MS` | Intervalo do envio dos pedidos de bloqueio/liberação ao Keycloak | `5000` |
 | `MAVEN_USERNAME` | Usuário do GitHub Packages | — |
 | `MAVEN_PASSWORD` | Token do GitHub Packages | — |
 
@@ -59,7 +63,7 @@ Para obter o parent remoto, configure `MAVEN_USERNAME` e `MAVEN_PASSWORD` e acre
 Com os padrões de conexão do Platform:
 
 ```bash
-docker compose -f ../mercatus-platform/compose/docker-compose.yml --profile core --profile security up -d --wait
+docker compose -f ../mercatus-platform/compose/docker-compose.yml --profile core --profile security up -d
 mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=8082
 ```
 
@@ -76,21 +80,33 @@ O perfil opcional `local` desativa logs JSON. Para usá-lo, acrescente `-Dspring
 
 ## Endpoints (prefixo `/api/v1`)
 
-- `POST /customers`, `GET /customers/{id}`, `GET /customers`, `PUT /customers/{id}`
+- `POST /customers`, `GET /customers/me`, `GET /customers/{id}`, `GET /customers`, `PUT /customers/{id}`
 - `POST /customers/{id}:activate`, `POST /customers/{id}:deactivate`
 - `POST /customers/{id}/addresses`, `GET /customers/{id}/addresses`
 - `PUT|DELETE /customers/{id}/addresses/{addressId}`, `PUT /customers/{id}/addresses/{addressId}/default`
 
 Listagens de clientes aceitam `status`, `search` (nome/e-mail), `page=0`, `size=20` e `sort=name,asc` por padrão. A resposta paginada contém `content`, `page`, `size` e `totalElements`. Endereços são retornados como lista, sem paginação.
 
-Exemplo de cadastro:
+Exemplo de cadastro, com o token do próprio cliente:
 
 ```bash
 curl -X POST http://localhost:8082/api/v1/customers \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"name":"Cliente Exemplo","email":"cliente@example.com","phone":"11999999999"}'
+  -d '{"name":"Cliente Exemplo","phone":"11999999999"}'
+
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8082/api/v1/customers/me
 ```
+
+O cadastro é criado para o login do token: o `sub` vira `identitySubject` e o
+e-mail vem do claim `email` do token (o Keycloak é o dono do e-mail de login).
+O corpo traz só `name` e `phone`; um campo `email` enviado é ignorado. Token sem
+claim `email` → `422`; um segundo cadastro para o mesmo login → `409`.
+`PUT /customers/{id}` recebe `name`, `phone` e `version`, e renova o e-mail a
+partir do token de quem altera. `GET /customers/me` devolve o cadastro do login
+do token (`404` se ainda não existe) e renova a cópia do e-mail quando o token
+traz outro (o cliente trocou o e-mail de login no Keycloak); sem mudança, nada é
+gravado.
 
 Para adicionar endereço, envie `zipCode`, `street`, `number`, `district`, `city`, `state`, `complement` opcional e `asDefault` para indicar o padrão. O país é definido como `BR` pelo domínio. Os contratos completos ficam no OpenAPI gerado pela aplicação.
 
@@ -106,6 +122,7 @@ mantidas em cache), issuer e validade, e lê os papéis de `realm_access.roles`.
 |---|---|
 | `POST /customers` | `CUSTOMER` |
 | `GET /customers` | `OPERATOR` |
+| `GET /customers/me` | `CUSTOMER` |
 | `GET /customers/{id}` | `CUSTOMER`, `OPERATOR`, `SERVICE` |
 | `PUT /customers/{id}` | `CUSTOMER` |
 | `POST /customers/{id}:activate`, `:deactivate` | `ADMIN` |
@@ -119,14 +136,36 @@ papel sem permissão recebe `403`; se o token não puder ser verificado porque a
 chaves do Keycloak estão inacessíveis, `503`. Todas em Problem Details e com
 `X-Correlation-Id`. O serviço inicia mesmo com o Keycloak fora do ar.
 
-Os papéis controlam o tipo de operação, não o dono do dado: um token `CUSTOMER`
-ainda alcança o cadastro de outro cliente pelo id.
+Além do papel, vale a regra de dono: um token só com `CUSTOMER` alcança apenas o
+cadastro ligado ao seu `sub` e os endereços dele. Cadastro de outro cliente, ou
+cadastro antigo sem `identitySubject`, responde `404`, como se não existisse
+(um `403` confirmaria que o id existe). Tokens com `OPERATOR` (o `ADMIN` inclui)
+ou `SERVICE` não passam por essa checagem nas rotas que a matriz lhes permite.
+
+### Desativação bloqueia o login
+
+Desativar um cliente (`:deactivate`) também bloqueia o login dele no Keycloak, e
+reativar (`:activate`) libera. O Customer não chama o Keycloak dentro da
+requisição: grava um pedido (`DISABLE_LOGIN`/`ENABLE_LOGIN`) na tabela
+`identity_command`, na mesma transação da mudança de status (padrão *transactional
+outbox*). Um job envia os pedidos pendentes à Admin API do Keycloak, em ordem de
+criação, com o token do cliente `customer-service`, que só tem o papel
+`manage-users`. Se o Keycloak estiver fora, a desativação responde normalmente e
+o pedido é reenviado até ser aplicado; pedidos seguintes do mesmo login esperam o
+anterior. Login inexistente no Keycloak (`404`) descarta o pedido. O job assume
+uma instância do Customer.
+
+Ao bloquear, o pedido também encerra as sessões do usuário no Keycloak: o
+refresh token deixa de funcionar na hora e um novo login é recusado ("Account
+disabled"). O access token já emitido continua válido até vencer (no máximo 5
+minutos, a validade do token no realm); o Order já recusa pedidos de cliente
+`INACTIVE`.
 
 Para obter um token de cliente no Keycloak local:
 
 ```bash
 TOKEN=$(curl -s http://localhost:8180/realms/mercatus/protocol/openid-connect/token \
-  -d grant_type=password -d client_id=mercatus-cli -d username=customer1 -d password=customer1 \
+  -d grant_type=password -d client_id=mercatus-dev-tools -d username=customer1 -d password=customer1 \
   | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
 ```
 
@@ -147,7 +186,7 @@ mvn test     # unitários (surefire): domínio + ArchUnit
 mvn verify   # unitários + integração (failsafe, Testcontainers)
 ```
 
-Cobrem: validação/normalização de e-mail, endereço padrão único, transições de status, mascaramento de e-mail; e, via Testcontainers, e-mail duplicado case-insensitive → 409, troca de endereço padrão, ativar/desativar, conflito de versão → 409, filtros + paginação e cliente inexistente → 404. `CustomerSecurityIT` cobre rotas públicas, ausência de token, token malformado, assinado por chave desconhecida, expirado e de outro issuer, `403` por papel, rotas sem regra e a matriz de papéis por endpoint; `CustomerIdentityProviderOutageIT`, o serviço com o Keycloak inacessível (`401` sem token, `503` com token).
+Cobrem: validação/normalização de e-mail, endereço padrão único, transições de status, mascaramento de e-mail; e, via Testcontainers, e-mail duplicado case-insensitive → 409, troca de endereço padrão, ativar/desativar, conflito de versão → 409, filtros + paginação e cliente inexistente → 404. `CustomerSecurityIT` cobre rotas públicas, ausência de token, token malformado, assinado por chave desconhecida, expirado e de outro issuer, `403` por papel, rotas sem regra e a matriz de papéis por endpoint; `CustomerIdentityProviderOutageIT`, o serviço com o Keycloak inacessível (`401` sem token, `503` com token). `LoginAccessIT` cobre o bloqueio e a liberação do login com uma Admin API simulada: envio, ordem desativar → reativar, Keycloak fora com nova tentativa e login inexistente. `CustomerOwnershipIT` cobre o cadastro ligado ao login (e-mail do token, `409` no segundo cadastro, `422` sem e-mail), `/me`, `404` para outro cliente em todas as rotas de cadastro e endereço, acesso de operador e serviço, cadastro antigo sem vínculo e a renovação do e-mail.
 
 Os testes de integração não usam o Keycloak: `TestTokens` gera um par de chaves RSA em memória a cada execução, assina os JWTs e publica a chave pública num servidor HTTP local, no mesmo formato JWKS do Keycloak; o serviço é apontado para ele por `jwk-set-uri`, mantendo a validação de issuer. Nenhuma chave é versionada.
 

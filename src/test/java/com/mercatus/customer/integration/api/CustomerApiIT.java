@@ -47,6 +47,11 @@ class CustomerApiIT {
                 .build();
     }
 
+    private static String login(String email) {
+        return TestTokens.bearer(TestTokens.forSubject(UUID.randomUUID().toString(), email,
+                TestTokens.CUSTOMER, TestTokens.OPERATOR, TestTokens.ADMIN));
+    }
+
     private String uniqueEmail() {
         return "user-" + UUID.randomUUID().toString().substring(0, 8) + "@x.com";
     }
@@ -55,19 +60,21 @@ class CustomerApiIT {
     private Map<String, Object> createCustomer(String email) {
         return client.post()
                 .uri("/customers")
-                .body(Map.of("name", "Joao", "email", email, "phone", "11999999999"))
+                .header(HttpHeaders.AUTHORIZATION, login(email))
+                .body(Map.of("name", "Joao", "phone", "11999999999"))
                 .retrieve()
                 .body(Map.class);
     }
 
     private HttpStatusCode statusOfCreate(String email) {
         return client.post().uri("/customers")
-                .body(Map.of("name", "Joao", "email", email))
+                .header(HttpHeaders.AUTHORIZATION, login(email))
+                .body(Map.of("name", "Joao"))
                 .exchange((request, response) -> response.getStatusCode());
     }
 
-    private HttpStatusCode statusOfPut(String uri, Object body) {
-        return client.put().uri(uri).body(body)
+    private HttpStatusCode statusOfPut(String uri, Object body, String email) {
+        return client.put().uri(uri).header(HttpHeaders.AUTHORIZATION, login(email)).body(body)
                 .exchange((request, response) -> response.getStatusCode());
     }
 
@@ -150,11 +157,12 @@ class CustomerApiIT {
         String id = (String) customer.get("id");
 
         client.put().uri("/customers/" + id)
-                .body(Map.of("name", "Renamed", "email", uniqueEmail(), "version", 0))
+                .header(HttpHeaders.AUTHORIZATION, login(uniqueEmail()))
+                .body(Map.of("name", "Renamed", "version", 0))
                 .retrieve().toBodilessEntity();
 
         assertThat(statusOfPut("/customers/" + id,
-                Map.of("name", "Stale", "email", uniqueEmail(), "version", 0)).value())
+                Map.of("name", "Stale", "version", 0), uniqueEmail()).value())
                 .isEqualTo(409);
     }
 
@@ -208,7 +216,7 @@ class CustomerApiIT {
         String id = (String) other.get("id");
 
         assertThat(statusOfPut("/customers/" + id,
-                Map.of("name", "Joao", "email", existing.toUpperCase(), "version", 0)).value())
+                Map.of("name", "Joao", "version", 0), existing.toUpperCase()).value())
                 .isEqualTo(409);
     }
 }

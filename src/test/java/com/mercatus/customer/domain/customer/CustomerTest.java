@@ -6,14 +6,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.mercatus.customer.domain.exception.AddressNotFoundException;
 import java.time.Instant;
 import java.util.UUID;
+import com.mercatus.customer.domain.exception.DomainRuleException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CustomerTest {
 
     private static final Instant NOW = Instant.parse("2026-10-27T12:00:00Z");
 
     private Customer sampleCustomer() {
-        return Customer.create(UUID.randomUUID(), "Joao", "joao@x.com", "11999999999", NOW);
+        return Customer.create(UUID.randomUUID(), "login-1", "Joao", "joao@x.com", "11999999999", NOW);
     }
 
     private Address addAddress(Customer customer, boolean asDefault) {
@@ -23,6 +27,35 @@ class CustomerTest {
     @Test
     void createsActiveCustomer() {
         assertThat(sampleCustomer().status()).isEqualTo(Status.ACTIVE);
+    }
+
+    @Test
+    void refreshesEmailOnlyWhenItChanged() {
+        Customer customer = sampleCustomer();
+
+        assertThat(customer.refreshEmail("JOAO@X.COM", NOW)).isFalse();
+        assertThat(customer.refreshEmail("novo@x.com", NOW)).isTrue();
+        assertThat(customer.email().value()).isEqualTo("novo@x.com");
+    }
+
+    @Test
+    void keepsLoginIdentityLink() {
+        assertThat(sampleCustomer().identitySubject()).isEqualTo("login-1");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = " ")
+    void requiresLoginIdentityOnCreation(String identitySubject) {
+        assertThatThrownBy(() -> Customer.create(UUID.randomUUID(), identitySubject, "Joao", "joao@x.com", null, NOW))
+                .isInstanceOf(DomainRuleException.class);
+    }
+
+    @Test
+    void legacyCustomerMayHaveNoLoginIdentity() {
+        Customer legacy = Customer.reconstitute(UUID.randomUUID(), null, "Joao", "joao@x.com", null, Status.ACTIVE,
+                java.util.List.of(), NOW, NOW, 0L);
+        assertThat(legacy.identitySubject()).isNull();
     }
 
     @Test

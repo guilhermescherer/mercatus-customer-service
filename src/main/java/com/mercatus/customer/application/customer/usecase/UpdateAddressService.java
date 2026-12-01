@@ -30,7 +30,7 @@ class UpdateAddressService implements UpdateAddressUseCase {
     @Override
     @Transactional
     public Customer update(UpdateAddressCommand command) {
-        Customer customer = gateway.require(command.customerId());
+        Customer customer = gateway.requireAccessible(command.customerId(), command.requester());
         try {
             customer.updateAddress(
                     command.addressId(),

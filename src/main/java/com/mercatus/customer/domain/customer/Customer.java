@@ -12,6 +12,7 @@ import java.util.UUID;
 public class Customer {
 
     private final UUID id;
+    private final String identitySubject;
     private String name;
     private Email email;
     private String phone;
@@ -23,6 +24,7 @@ public class Customer {
 
     private Customer(
             UUID id,
+            String identitySubject,
             String name,
             Email email,
             String phone,
@@ -32,6 +34,7 @@ public class Customer {
             Instant updatedAt,
             Long version) {
         this.id = id;
+        this.identitySubject = identitySubject;
         this.name = name;
         this.email = email;
         this.phone = phone;
@@ -42,9 +45,11 @@ public class Customer {
         this.version = version;
     }
 
-    public static Customer create(UUID id, String name, String email, String phone, Instant now) {
+    public static Customer create(UUID id, String identitySubject, String name, String email, String phone,
+            Instant now) {
         return new Customer(
                 id,
+                requireIdentitySubject(identitySubject),
                 requireName(name),
                 Email.of(email),
                 normalizePhone(phone),
@@ -57,6 +62,7 @@ public class Customer {
 
     public static Customer reconstitute(
             UUID id,
+            String identitySubject,
             String name,
             String email,
             String phone,
@@ -65,7 +71,8 @@ public class Customer {
             Instant createdAt,
             Instant updatedAt,
             Long version) {
-        return new Customer(id, name, Email.of(email), phone, status, addresses, createdAt, updatedAt, version);
+        return new Customer(id, identitySubject, name, Email.of(email), phone, status, addresses, createdAt,
+                updatedAt, version);
     }
 
     public void update(String name, String email, String phone, Instant now) {
@@ -73,6 +80,16 @@ public class Customer {
         this.email = Email.of(email);
         this.phone = normalizePhone(phone);
         touch(now);
+    }
+
+    public boolean refreshEmail(String email, Instant now) {
+        Email refreshed = Email.of(email);
+        if (refreshed.equals(this.email)) {
+            return false;
+        }
+        this.email = refreshed;
+        touch(now);
+        return true;
     }
 
     public void activate(Instant now) {
@@ -158,6 +175,13 @@ public class Customer {
         this.updatedAt = now;
     }
 
+    private static String requireIdentitySubject(String identitySubject) {
+        if (identitySubject == null || identitySubject.isBlank()) {
+            throw new DomainRuleException("Customer must be linked to a login identity");
+        }
+        return identitySubject;
+    }
+
     private static String requireName(String name) {
         if (name == null || name.isBlank()) {
             throw new DomainRuleException("Customer name must not be blank");
@@ -174,6 +198,10 @@ public class Customer {
 
     public UUID id() {
         return id;
+    }
+
+    public String identitySubject() {
+        return identitySubject;
     }
 
     public String name() {

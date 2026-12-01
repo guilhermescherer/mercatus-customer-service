@@ -1,6 +1,7 @@
 package com.mercatus.customer.application.customer.usecase;
 
 import com.mercatus.customer.application.customer.port.in.RemoveAddressUseCase;
+import com.mercatus.customer.application.customer.port.in.Requester;
 import com.mercatus.customer.application.customer.port.out.CustomerRepository;
 import com.mercatus.customer.application.customer.usecase.support.CustomerAccess;
 import com.mercatus.customer.application.exception.ResourceNotFoundException;
@@ -28,8 +29,8 @@ class RemoveAddressService implements RemoveAddressUseCase {
 
     @Override
     @Transactional
-    public Customer remove(UUID customerId, UUID addressId) {
-        Customer customer = gateway.require(customerId);
+    public Customer remove(UUID customerId, UUID addressId, Requester requester) {
+        Customer customer = gateway.requireAccessible(customerId, requester);
         try {
             customer.removeAddress(addressId, clock.instant());
             return customerRepository.save(customer);

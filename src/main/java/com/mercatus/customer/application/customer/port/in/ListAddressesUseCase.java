@@ -7,5 +7,5 @@ import java.util.UUID;
 
 public interface ListAddressesUseCase {
 
-    List<Address> list(UUID customerId);
+    List<Address> list(UUID customerId, Requester requester);
 }

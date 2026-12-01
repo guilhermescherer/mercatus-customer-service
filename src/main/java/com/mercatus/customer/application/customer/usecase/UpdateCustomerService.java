@@ -30,7 +30,7 @@ class UpdateCustomerService implements UpdateCustomerUseCase {
     @Override
     @Transactional
     public Customer update(UpdateCustomerCommand command) {
-        Customer customer = gateway.require(command.id());
+        Customer customer = gateway.requireAccessible(command.id(), command.requester());
         gateway.checkVersion(customer.version(), command.expectedVersion());
         Email previousEmail = customer.email();
         try {

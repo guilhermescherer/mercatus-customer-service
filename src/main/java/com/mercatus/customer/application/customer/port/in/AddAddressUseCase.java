@@ -10,6 +10,7 @@ public interface AddAddressUseCase {
 
     record AddAddressCommand(
             UUID customerId,
+            Requester requester,
             String zipCode,
             String street,
             String number,

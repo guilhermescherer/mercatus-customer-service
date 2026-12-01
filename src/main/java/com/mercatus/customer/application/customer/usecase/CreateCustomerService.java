@@ -29,9 +29,15 @@ class CreateCustomerService implements CreateCustomerUseCase {
     @Override
     @Transactional
     public Customer create(CreateCustomerCommand command) {
+        if (command.email() == null || command.email().isBlank()) {
+            throw new BusinessRuleException("Login email is required");
+        }
+        if (customerRepository.existsByIdentitySubject(command.identitySubject())) {
+            throw new StateConflictException("Customer already registered for this login");
+        }
         try {
-            Customer customer = Customer.create(
-                    identifiers.get(), command.name(), command.email(), command.phone(), clock.instant());
+            Customer customer = Customer.create(identifiers.get(), command.identitySubject(), command.name(),
+                    command.email(), command.phone(), clock.instant());
             if (customerRepository.existsByEmail(customer.email())) {
                 throw new StateConflictException("Customer email already exists: " + customer.email().value());
             }

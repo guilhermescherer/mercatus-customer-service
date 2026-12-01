@@ -21,6 +21,7 @@ public class EndpointAuthorization {
         auth.requestMatchers(POST, "/customers").hasRole(CUSTOMER)
                 .requestMatchers(GET, "/customers").hasRole(OPERATOR)
                 .requestMatchers(POST, "/customers/*:activate", "/customers/*:deactivate").hasRole(ADMIN)
+                .requestMatchers(GET, "/customers/me").hasRole(CUSTOMER)
                 .requestMatchers(GET, "/customers/*").hasAnyRole(CUSTOMER, OPERATOR, SERVICE)
                 .requestMatchers(PUT, "/customers/*").hasRole(CUSTOMER)
                 .requestMatchers(GET, "/customers/*/addresses").hasAnyRole(CUSTOMER, OPERATOR)

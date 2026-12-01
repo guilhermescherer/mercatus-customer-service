@@ -6,6 +6,6 @@ public interface CreateCustomerUseCase {
 
     Customer create(CreateCustomerCommand command);
 
-    record CreateCustomerCommand(String name, String email, String phone) {
+    record CreateCustomerCommand(String identitySubject, String name, String email, String phone) {
     }
 }
