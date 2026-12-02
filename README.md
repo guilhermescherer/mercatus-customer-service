@@ -61,14 +61,13 @@ mvn -f ../mercatus-parent/pom.xml install
 
 Para obter o parent remoto, configure `MAVEN_USERNAME` e `MAVEN_PASSWORD` e acrescente `-s .mvn/settings.xml` aos comandos Maven deste serviço. Esse settings não é carregado automaticamente. Mais detalhes no [README do parent](../mercatus-parent/README.md).
 
-Com os padrões de conexão do Platform:
+Precisa de um PostgreSQL 17 com o database `customer` (padrão `localhost:5432`, usuário e senha `mercatus`) e do Keycloak com o realm `mercatus` (padrão `http://localhost:8180`). As definições do database, do realm e dos clientes estão no [Platform](../mercatus-platform/README.md). Com eles no ar:
 
 ```bash
-docker compose -f ../mercatus-platform/compose/docker-compose.yml --profile core --profile security up -d
 mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=8082
 ```
 
-O perfil `security` sobe o Keycloak, que emite os tokens aceitos pelo serviço. O initdb cria `customer` somente em volume novo; para volumes existentes ou configuração personalizada, consulte o [README do Platform](../mercatus-platform/README.md). O Flyway aplica `V1__customer.sql` no start e o Hibernate valida o schema.
+O Flyway aplica `V1__customer.sql` no start e o Hibernate valida o schema.
 
 O exemplo usa a porta `8082` para permitir executar outros serviços ao mesmo tempo. Sem o argumento, o padrão é `8080`.
 
@@ -164,15 +163,7 @@ disabled"). O access token já emitido continua válido até vencer (no máximo 
 minutos, a validade do token no realm); o Order já recusa pedidos de cliente
 `INACTIVE`.
 
-Para obter um token de cliente no Keycloak local:
-
-```bash
-TOKEN=$(curl -s http://localhost:8180/realms/mercatus/protocol/openid-connect/token \
-  -d grant_type=password -d client_id=mercatus-dev-tools -d username=customer1 -d password=customer1 \
-  | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
-```
-
-Os usuários de teste e os clientes do realm estão no [README do Platform](../mercatus-platform/README.md).
+Tokens de usuário saem do fluxo Authorization Code + PKCE do cliente público `mercatus-web`: o login é feito na página do Keycloak e o código devolvido é trocado pelo token. Os endpoints do cliente pedem o papel `CUSTOMER`. O passo a passo, o cadastro de usuários, como dar papéis e os clientes do realm estão no [README do Platform](../mercatus-platform/README.md).
 
 ## Modelagem e regras
 

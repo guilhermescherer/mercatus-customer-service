@@ -145,7 +145,7 @@ class CustomerOwnershipIT {
         assertThat(call(HttpMethod.GET, "/customers/" + id, Login.create().token(), null).status()).isEqualTo(404);
         Reply reply = call(HttpMethod.GET, "/customers/" + id, TestTokens.operator(), null);
         assertThat(reply.status()).isEqualTo(200);
-        assertThat(reply.json().path("identitySubject").isNull()).isTrue();
+        assertThat(reply.json().has("identitySubject")).isFalse();
     }
 
     @Test
