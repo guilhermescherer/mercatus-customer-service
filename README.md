@@ -44,6 +44,7 @@ Pré-requisitos: JDK 25, Maven 3.9+, PostgreSQL 17 para executar a aplicação e
 | `CUSTOMER_DB_PASSWORD` | Senha do banco | `mercatus` |
 | `SERVER_PORT` | Porta HTTP, sem sobrescrita por argumento | `8080` |
 | `MERCATUS_ISSUER_URI` | Issuer dos tokens JWT (realm do Keycloak) | `http://localhost:8180/realms/mercatus` |
+| `MERCATUS_AUDIENCE` | Valor que o claim `aud` do token precisa conter | `customer-service` |
 | `MERCATUS_ADMIN_URL` | Admin API do realm, usada para bloquear e liberar o login | `http://localhost:8180/admin/realms/mercatus` |
 | `CUSTOMER_CLIENT_ID` / `CUSTOMER_CLIENT_SECRET` | Credenciais do cliente `customer-service` (client credentials) no Keycloak | `customer-service` / vazio |
 | `IDENTITY_RELAY_INTERVAL_MS` | Intervalo do envio dos pedidos de bloqueio/liberação ao Keycloak | `5000` |
@@ -116,7 +117,9 @@ Toda rota exige `Authorization: Bearer <token>`, exceto `GET /ping`,
 `/actuator/health`, `/actuator/info` e o OpenAPI (`/v3/api-docs`, `/swagger-ui`).
 O token é um JWT do realm `mercatus` do Keycloak: o serviço confere assinatura
 (chaves públicas do realm, obtidas em `<issuer>/protocol/openid-connect/certs` e
-mantidas em cache), issuer e validade, e lê os papéis de `realm_access.roles`.
+mantidas em cache), issuer, validade e audience (o claim `aud` precisa conter
+`customer-service`; um token emitido só para outro serviço recebe `401`), e lê os
+papéis de `realm_access.roles`.
 
 | Método e rota | Papéis |
 |---|---|
@@ -131,7 +134,7 @@ mantidas em cache), issuer e validade, e lê os papéis de `realm_access.roles`.
 
 `ADMIN` é composto no realm e inclui `OPERATOR`; `SERVICE` é o papel da conta de
 serviço do Order. Qualquer outra rota é negada. Sem token ou com token inválido,
-expirado ou de outro issuer, a resposta é `401` com `WWW-Authenticate: Bearer`;
+expirado, de outro issuer ou emitido para outro serviço, a resposta é `401` com `WWW-Authenticate: Bearer`;
 papel sem permissão recebe `403`; se o token não puder ser verificado porque as
 chaves do Keycloak estão inacessíveis, `503`. Todas em Problem Details e com
 `X-Correlation-Id`. O serviço inicia mesmo com o Keycloak fora do ar.
@@ -186,9 +189,9 @@ mvn test     # unitários (surefire): domínio + ArchUnit
 mvn verify   # unitários + integração (failsafe, Testcontainers)
 ```
 
-Cobrem: validação/normalização de e-mail, endereço padrão único, transições de status, mascaramento de e-mail; e, via Testcontainers, e-mail duplicado case-insensitive → 409, troca de endereço padrão, ativar/desativar, conflito de versão → 409, filtros + paginação e cliente inexistente → 404. `CustomerSecurityIT` cobre rotas públicas, ausência de token, token malformado, assinado por chave desconhecida, expirado e de outro issuer, `403` por papel, rotas sem regra e a matriz de papéis por endpoint; `CustomerIdentityProviderOutageIT`, o serviço com o Keycloak inacessível (`401` sem token, `503` com token). `LoginAccessIT` cobre o bloqueio e a liberação do login com uma Admin API simulada: envio, ordem desativar → reativar, Keycloak fora com nova tentativa e login inexistente. `CustomerOwnershipIT` cobre o cadastro ligado ao login (e-mail do token, `409` no segundo cadastro, `422` sem e-mail), `/me`, `404` para outro cliente em todas as rotas de cadastro e endereço, acesso de operador e serviço, cadastro antigo sem vínculo e a renovação do e-mail.
+Cobrem: validação/normalização de e-mail, endereço padrão único, transições de status, mascaramento de e-mail; e, via Testcontainers, e-mail duplicado case-insensitive → 409, troca de endereço padrão, ativar/desativar, conflito de versão → 409, filtros + paginação e cliente inexistente → 404. `CustomerSecurityIT` cobre rotas públicas, ausência de token, token malformado, assinado por chave desconhecida, expirado, de outro issuer, sem audience e com a audience de outro serviço, `403` por papel, rotas sem regra e a matriz de papéis por endpoint; `CustomerIdentityProviderOutageIT`, o serviço com o Keycloak inacessível (`401` sem token, `503` com token). `LoginAccessIT` cobre o bloqueio e a liberação do login com uma Admin API simulada: envio, ordem desativar → reativar, Keycloak fora com nova tentativa e login inexistente. `CustomerOwnershipIT` cobre o cadastro ligado ao login (e-mail do token, `409` no segundo cadastro, `422` sem e-mail), `/me`, `404` para outro cliente em todas as rotas de cadastro e endereço, acesso de operador e serviço, cadastro antigo sem vínculo e a renovação do e-mail.
 
-Os testes de integração não usam o Keycloak: `TestTokens` gera um par de chaves RSA em memória a cada execução, assina os JWTs e publica a chave pública num servidor HTTP local, no mesmo formato JWKS do Keycloak; o serviço é apontado para ele por `jwk-set-uri`, mantendo a validação de issuer. Nenhuma chave é versionada.
+Os testes de integração não usam o Keycloak: `TestTokens` gera um par de chaves RSA em memória a cada execução, assina os JWTs e publica a chave pública num servidor HTTP local, no mesmo formato JWKS do Keycloak; o serviço é apontado para ele por `jwk-set-uri`, mantendo a validação de issuer e audience. Nenhuma chave é versionada.
 
 Os testes de integração iniciam PostgreSQL 17 em containers próprios; o Compose não precisa estar iniciado. `mvn test` não substitui a validação de banco de `mvn verify`, que exige Docker acessível.
 
